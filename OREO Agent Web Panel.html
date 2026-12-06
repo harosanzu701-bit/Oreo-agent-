@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OREO Agent</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #02081a;
+      --bg-navy: #041236;
+      --bg-royal: #071e56;
+      --panel-bg: rgba(7, 24, 66, 0.86);
+      --accent-blue: #1d7eff;
+      --accent-cyan: #38bdf8;
+      --border-glow: rgba(56, 189, 248, 0.34);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(circle at 72% 24%, rgba(29, 126, 255, 0.24), transparent 46%),
+        radial-gradient(circle at 18% 85%, rgba(14, 165, 233, 0.16), transparent 48%),
+        linear-gradient(155deg, #020716 0%, #051642 48%, #02091d 100%);
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+
+    /* Subtle glowing card and glass styling matching reference aesthetic */
+    .glass-panel {
+      background: linear-gradient(180deg, rgba(8, 28, 76, 0.88) 0%, rgba(4, 15, 44, 0.94) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow:
+        0 0 28px rgba(14, 165, 233, 0.14),
+        inset 0 1px 0 rgba(125, 211, 252, 0.22);
+    }
+
+    .glow-blue-btn {
+      background: linear-gradient(135deg, #2589ff 0%, #0e63e8 100%);
+      box-shadow: 0 0 18px rgba(37, 137, 255, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .glow-blue-btn:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.6);
+    }
+
+    .glow-blue-btn:active {
+      transform: scale(0.97);
+    }
+
+    .chat-bubble-user {
+      background: linear-gradient(135deg, #1f82ff 0%, #1158d6 100%);
+      box-shadow: 0 6px 20px rgba(29, 126, 255, 0.35);
+      border: 1px solid rgba(147, 197, 253, 0.35);
+    }
+
+    .chat-bubble-ai {
+      background: linear-gradient(145deg, rgba(16, 40, 94, 0.92) 0%, rgba(9, 24, 62, 0.95) 100%);
+      box-shadow: 0 6px 20px rgba(2, 8, 26, 0.5);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .chat-item-active {
+      background: linear-gradient(90deg, rgba(37, 137, 255, 0.36) 0%, rgba(14, 165, 233, 0.16) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.52);
+      box-shadow: 0 0 14px rgba(37, 137, 255, 0.25);
+    }
+
+    .chat-item-idle {
+      background: rgba(8, 25, 68, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.14);
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .chat-item-idle:hover {
+      background: rgba(18, 50, 120, 0.72);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    .input-dock {
+      background: linear-gradient(180deg, rgba(10, 31, 82, 0.92) 0%, rgba(6, 19, 54, 0.96) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      box-shadow: 0 0 24px rgba(14, 165, 233, 0.16);
+    }
+
+    /* Custom sleek scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(4, 14, 40, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.58);
+    }
+
+    @keyframes floatBot {
+      0%, 100% {
+        transform: translateY(0px);
+      }
+      50% {
+        transform: translateY(-6px);
+      }
+    }
+
+    .bot-float {
+      animation: floatBot 3.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full antialiased selection:bg-sky-500/30 selection:text-sky-100">
+  <!-- Main Application Shell -->
+  <div id="app" class="flex min-h-screen w-full overflow-x-hidden">
+    <!-- Mobile Backdrop for Slide-Out Drawer -->
+    <div
+      id="drawer-backdrop"
+      class="fixed inset-0 z-30 hidden bg-slate-950/75 backdrop-blur-xs lg:hidden"
+      aria-hidden="true"
+    ></div>
+
+    <!-- Left Sidebar / Mobile Slide-Out Drawer -->
+    <aside
+      id="sidebar"
+      class="fixed inset-y-0 left-0 z-40 flex w-[84vw] max-w-[300px] -translate-x-full flex-col justify-between glass-panel px-4 py-4 transition-transform duration-200 ease-out lg:static lg:w-72 lg:max-w-none lg:translate-x-0 lg:shrink-0"
+      aria-label="OREO Agent Navigation and Saved Chats"
+    >
+      <!-- Top Brand + Close Drawer (Mobile) -->
+      <div class="flex flex-col gap-4 min-h-0 flex-1">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-sky-400/15">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(56,189,248,0.28)]">
+              <svg viewBox="0 0 64 64" class="w-8 h-8" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="32" cy="34" r="20" fill="#0d2b6b" stroke="#38bdf8" stroke-width="2.5" />
+                <rect x="19" y="23" width="26" height="19" rx="8" fill="#061330" stroke="#7dd3fc" stroke-width="1.8" />
+                <path d="M24 31C25.2 29 27.8 29 29 31" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" />
+                <path d="M35 31C36.2 29 38.8 29 40 31" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" />
+                <line x1="32" y1="8" x2="32" y2="14" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" />
+                <circle cx="32" cy="7" r="3" fill="#7dd3fc" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div class="font-bold text-base tracking-tight text-white truncate">OREO Agent</div>
+              <div class="text-xs text-sky-300/80 truncate">Autonomous Task Companion</div>
+            </div>
+          </div>
+          <button
+            id="close-drawer-btn"
+            type="button"
+            class="p-2 rounded-xl text-sky-200 hover:bg-sky-500/15 lg:hidden"
+            aria-label="Close menu"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Primary Navigation Actions -->
+        <div class="flex flex-col gap-1.5">
+          <button
+            id="new-chat-btn"
+            type="button"
+            class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl glow-blue-btn text-white font-medium text-sm"
+          >
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>New Chat</span>
+            </span>
+            <span class="hidden sm:inline text-[11px] px-1.5 py-0.5 rounded-md bg-white/15 text-sky-100">Ctrl+N</span>
+          </button>
+
+          <button
+            id="quick-task-nav-btn"
+            type="button"
+            class="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-sm text-sky-100 hover:bg-sky-500/15 transition"
+          >
+            <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            <span>Assign Automation Task</span>
+          </button>
+
+          <button
+            id="open-settings-btn"
+            type="button"
+            class="w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl text-sm text-sky-100 hover:bg-sky-500/15 transition"
+          >
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span>Settings</span>
+            </span>
+            <span id="sidebar-conn-dot" class="w-2 h-2 rounded-full bg-amber-400" title="Server status"></span>
+          </button>
+        </div>
+
+        <!-- Saved Chat Sessions List (Blue Styled Chat History) -->
+        <div class="flex flex-col min-h-0 flex-1 pt-2 border-t border-sky-400/15">
+          <div class="flex items-center justify-between px-1 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-sky-300/85">Saved Chats</span>
+            <button
+              id="clear-all-chats-btn"
+              type="button"
+              class="text-[11px] text-sky-300/75 hover:text-rose-300 transition"
+              title="Clear all saved chats"
+            >
+              Clear All
+            </button>
+          </div>
+          <div id="chat-list" class="flex-1 overflow-y-auto space-y-2 pr-0.5">
+            <!-- Dynamically populated saved chat items -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom User & Server Connection Status (No Subscription / Upgrade Option) -->
+      <div class="pt-3 mt-3 border-t border-sky-400/15">
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-950/55 border border-sky-400/20">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-full bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-200 font-semibold text-sm shrink-0">
+              U
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-medium text-white truncate">Local Workspace</div>
+              <div id="sidebar-server-status" class="text-[11px] text-sky-300/80 truncate">Local Mode</div>
+            </div>
+          </div>
+          <button
+            id="sidebar-settings-quick"
+            type="button"
+            class="p-2 rounded-xl text-sky-300 hover:bg-sky-500/15 transition shrink-0"
+            aria-label="Configure Server and API"
+            title="Configure Server & Voice"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Chat Panel -->
+    <main class="flex-1 flex flex-col min-w-0 min-h-screen relative">
+      <!-- Top Header Bar -->
+      <header class="sticky top-0 z-20 flex items-center justify-between gap-3 px-3 sm:px-6 py-3 glass-panel border-x-0 border-t-0">
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <!-- 3-Line Menu / Drawer Button (Always accessible on mobile, toggles sidebar on desktop too) -->
+          <button
+            id="menu-toggle-btn"
+            type="button"
+            class="w-10 h-10 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 flex items-center justify-center text-sky-100 transition shrink-0"
+            aria-label="Open menu and saved chats"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+
+          <!-- Agent Avatar + Name + Online Status -->
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-sky-400/30 to-blue-700/40 border border-sky-300/50 flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(56,189,248,0.35)]">
+              <svg viewBox="0 0 48 48" class="w-7 h-7" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="25" r="15" fill="#09245c" stroke="#7dd3fc" stroke-width="2" />
+                <rect x="14" y="17" width="20" height="14" rx="6" fill="#040d24" stroke="#38bdf8" stroke-width="1.5" />
+                <path d="M18 23.5C19 22 21 22 22 23.5" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" />
+                <path d="M26 23.5C27 22 29 22 30 23.5" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" />
+                <line x1="24" y1="5" x2="24" y2="10" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" />
+                <circle cx="24" cy="4.5" r="2.2" fill="#bae6fd" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h1 class="font-semibold text-base sm:text-lg text-white truncate">OREO Agent</h1>
+                <span id="header-mode-badge" class="hidden md:inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25">
+                  Local Mode
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5 text-xs text-emerald-300">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                <span>Online</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Header Controls: Voice Toggle & Settings Shortcut -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            id="header-voice-btn"
+            type="button"
+            class="flex items-center gap-1.5 px-3 py-2 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-xs font-medium text-sky-100 transition"
+            title="Toggle AI Voice Output"
+          >
+            <svg id="header-voice-icon" class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+            <span id="header-voice-label" class="hidden sm:inline">Voice Off</span>
+          </button>
+
+          <button
+            id="header-settings-btn"
+            type="button"
+            class="w-10 h-10 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 flex items-center justify-center text-sky-100 transition"
+            aria-label="Open Settings"
+            title="Settings (API, Server & Voice)"
+          >
+            <svg class="w-5 h-5 text-sky-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 12.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 18.75a.75.75 0 110-1.5.75.75 0 010 1.5z" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Scrollable Conversation Stream -->
+      <div id="chat-scroll-area" class="flex-1 overflow-y-auto px-3 sm:px-8 py-5 space-y-5">
+        <!-- Hero Robot Mascot Banner (Matching Reference Screenshot) -->
+        <section id="robot-hero" class="flex flex-col items-center justify-center pt-1 pb-2 select-none">
+          <div class="relative bot-float w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center">
+            <!-- Glowing floor ring -->
+            <div class="absolute bottom-2 w-28 h-5 rounded-full bg-sky-400/25 blur-md"></div>
+            <div class="absolute bottom-3 w-24 h-3.5 rounded-full border border-sky-300/60"></div>
+
+            <!-- Friendly Blue Robot with Notepad & Speech Bubble SVG -->
+            <svg viewBox="0 0 220 220" class="w-full h-full drop-shadow-[0_0_24px_rgba(37,137,255,0.45)]" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="botBodyGrad" cx="40%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#e0f2fe" />
+                  <stop offset="45%" stop-color="#60a5fa" />
+                  <stop offset="100%" stop-color="#1d4ed8" />
+                </radialGradient>
+                <linearGradient id="visorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#040d24" />
+                  <stop offset="100%" stop-color="#0b2256" />
+                </linearGradient>
+              </defs>
+
+              <!-- Orbit ring -->
+              <ellipse cx="110" cy="126" rx="74" ry="22" transform="rotate(-12 110 126)" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.6" stroke-dasharray="6 5" />
+
+              <!-- Sparkles -->
+              <path d="M42 66L44.5 72L50.5 74.5L44.5 77L42 83L39.5 77L33.5 74.5L39.5 72L42 66Z" fill="#7dd3fc" />
+              <circle cx="56" cy="112" r="2.5" fill="#38bdf8" />
+              <circle cx="176" cy="118" r="3" fill="#93c5fd" />
+
+              <!-- Speech bubble top right -->
+              <g transform="translate(148, 30)">
+                <rect x="0" y="0" width="46" height="34" rx="10" fill="#092154" stroke="#60a5fa" stroke-width="2" />
+                <path d="M12 34L8 43L20 34" fill="#092154" stroke="#60a5fa" stroke-width="2" stroke-linejoin="round" />
+                <line x1="11" y1="12" x2="35" y2="12" stroke="#7dd3fc" stroke-width="2.4" stroke-linecap="round" />
+                <line x1="11" y1="18" x2="31" y2="18" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" />
+                <line x1="11" y1="24" x2="24" y2="24" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" />
+              </g>
+
+              <!-- Antenna -->
+              <line x1="110" y1="34" x2="110" y2="52" stroke="#93c5fd" stroke-width="3.5" stroke-linecap="round" />
+              <circle cx="110" cy="30" r="6.5" fill="#7dd3fc" stroke="#dbeafe" stroke-width="2" />
+
+              <!-- Head -->
+              <rect x="64" y="52" width="92" height="68" rx="32" fill="url(#botBodyGrad)" stroke="#bae6fd" stroke-width="2" />
+              <!-- Ear pods -->
+              <rect x="54" y="72" width="11" height="28" rx="5.5" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5" />
+              <rect x="155" y="72" width="11" height="28" rx="5.5" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5" />
+
+              <!-- Face Screen -->
+              <rect x="75" y="64" width="70" height="44" rx="18" fill="url(#visorGrad)" stroke="#38bdf8" stroke-width="1.5" />
+              <!-- Happy Eyes -->
+              <path d="M89 85C92 79 99 79 102 85" stroke="#67e8f9" stroke-width="3.6" stroke-linecap="round" />
+              <path d="M118 85C121 79 128 79 131 85" stroke="#67e8f9" stroke-width="3.6" stroke-linecap="round" />
+              <!-- Subtle cheek glow -->
+              <ellipse cx="86" cy="93" rx="5" ry="2.5" fill="#38bdf8" fill-opacity="0.35" />
+              <ellipse cx="134" cy="93" rx="5" ry="2.5" fill="#38bdf8" fill-opacity="0.35" />
+
+              <!-- Torso -->
+              <ellipse cx="110" cy="146" rx="34" ry="28" fill="url(#botBodyGrad)" stroke="#bae6fd" stroke-width="1.8" />
+              <ellipse cx="110" cy="146" rx="18" ry="13" fill="#081b47" stroke="#38bdf8" stroke-width="1.4" />
+
+              <!-- Left Arm holding Notepad -->
+              <path d="M78 134C64 138 62 152 76 158" stroke="#93c5fd" stroke-width="8" stroke-linecap="round" />
+
+              <!-- Notepad -->
+              <g transform="translate(106, 118) rotate(8)">
+                <rect x="0" y="0" width="46" height="56" rx="6" fill="#dbeafe" stroke="#60a5fa" stroke-width="2" />
+                <line x1="8" y1="16" x2="36" y2="16" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" />
+                <line x1="8" y1="25" x2="34" y2="25" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" />
+                <line x1="8" y1="34" x2="28" y2="34" stroke="#3b82f6" stroke-width="2.2" stroke-linecap="round" />
+                <!-- Spiral rings -->
+                <circle cx="4" cy="8" r="2.2" fill="#1d4ed8" />
+                <circle cx="4" cy="18" r="2.2" fill="#1d4ed8" />
+                <circle cx="4" cy="28" r="2.2" fill="#1d4ed8" />
+                <circle cx="4" cy="38" r="2.2" fill="#1d4ed8" />
+                <circle cx="4" cy="48" r="2.2" fill="#1d4ed8" />
+              </g>
+
+              <!-- Stylus / Pen -->
+              <line x1="138" y1="112" x2="118" y2="144" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" />
+              <circle cx="117" cy="145" r="2.5" fill="#f8fafc" />
+            </svg>
+          </div>
+        </section>
+
+        <!-- Dynamic Chat Messages Container -->
+        <div id="messages-container" class="max-w-4xl mx-auto w-full space-y-4"></div>
+
+        <!-- Typing / Processing Indicator -->
+        <div id="typing-indicator" class="hidden max-w-4xl mx-auto w-full">
+          <div class="flex items-start gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-xs font-bold text-sky-200 shrink-0">
+              O
+            </div>
+            <div class="chat-bubble-ai rounded-2xl rounded-tl-sm px-4 py-3 text-sm text-sky-100 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-sky-400 animate-bounce"></span>
+              <span class="w-2 h-2 rounded-full bg-sky-400 animate-bounce [animation-delay:0.15s]"></span>
+              <span class="w-2 h-2 rounded-full bg-sky-400 animate-bounce [animation-delay:0.3s]"></span>
+              <span class="text-xs text-sky-300 ml-1">OREO Agent is working...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attachment Preview Bar (Shown when Image or Video is selected) -->
+      <div id="attachment-preview-bar" class="hidden px-3 sm:px-8 pb-2">
+        <div class="max-w-4xl mx-auto flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl glass-panel">
+          <div class="flex items-center gap-3 min-w-0">
+            <div id="attachment-thumb-wrap" class="w-12 h-12 rounded-xl overflow-hidden bg-slate-900 border border-sky-400/30 flex items-center justify-center shrink-0"></div>
+            <div class="min-w-0">
+              <div id="attachment-name" class="text-xs sm:text-sm font-medium text-white truncate">Attachment</div>
+              <div id="attachment-meta" class="text-[11px] text-sky-300/80">Ready to send</div>
+            </div>
+          </div>
+          <button
+            id="remove-attachment-btn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-xs text-rose-200 transition shrink-0"
+          >
+            Remove
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom Input Bar (Never Squished on Mobile or Desktop) -->
+      <div class="sticky bottom-0 z-20 px-3 sm:px-8 pb-4 pt-2 bg-gradient-to-t from-[#020716] via-[#020716]/85 to-transparent">
+        <div class="relative max-w-4xl mx-auto">
+          <!-- "+" Pop-Up Menu: Upload Image, Upload Video, Assign Task -->
+          <div
+            id="plus-menu"
+            class="hidden absolute bottom-full left-0 mb-3 w-64 rounded-2xl glass-panel p-2 z-30"
+            role="menu"
+            aria-label="Attachment and Task Actions"
+          >
+            <button
+              id="menu-upload-image"
+              type="button"
+              role="menuitem"
+              class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm text-sky-100 hover:bg-sky-500/20 transition"
+            >
+              <span class="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/35 flex items-center justify-center text-sky-300 shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </span>
+              <div>
+                <div class="font-medium text-white">Upload Image</div>
+                <div class="text-[11px] text-sky-300/75">Attach photo for OREO Agent</div>
+              </div>
+            </button>
+
+            <button
+              id="menu-upload-video"
+              type="button"
+              role="menuitem"
+              class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm text-sky-100 hover:bg-sky-500/20 transition"
+            >
+              <span class="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-400/35 flex items-center justify-center text-cyan-300 shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+              </span>
+              <div>
+                <div class="font-medium text-white">Upload Video</div>
+                <div class="text-[11px] text-sky-300/75">Attach video clip to message</div>
+              </div>
+            </button>
+
+            <button
+              id="menu-assign-task"
+              type="button"
+              role="menuitem"
+              class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm text-sky-100 hover:bg-sky-500/20 transition"
+            >
+              <span class="w-8 h-8 rounded-lg bg-blue-500/25 border border-blue-400/40 flex items-center justify-center text-blue-200 shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                </svg>
+              </span>
+              <div>
+                <div class="font-medium text-white">Assign Task</div>
+                <div class="text-[11px] text-sky-300/75">Give an automation task</div>
+              </div>
+            </button>
+          </div>
+
+          <!-- Hidden File Inputs -->
+          <input id="image-file-input" type="file" accept="image/*" class="hidden" />
+          <input id="video-file-input" type="file" accept="video/*" class="hidden" />
+
+          <!-- Input Pill Container: flex with min-w-0 on input so text field never gets crushed -->
+          <div class="input-dock flex items-center gap-2 rounded-full px-2.5 py-2">
+            <button
+              id="plus-btn"
+              type="button"
+              class="w-10 h-10 rounded-full bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 flex items-center justify-center text-sky-100 transition shrink-0"
+              aria-label="Open actions menu"
+              aria-expanded="false"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5" />
+              </svg>
+            </button>
+
+            <input
+              id="message-input"
+              type="text"
+              placeholder="Type a message..."
+              autocomplete="off"
+              class="flex-1 min-w-0 bg-transparent text-base text-white placeholder-sky-300/55 focus:outline-none px-2 py-1.5"
+            />
+
+            <button
+              id="voice-prompt-btn"
+              type="button"
+              class="hidden sm:flex w-9 h-9 rounded-full bg-sky-500/12 hover:bg-sky-500/25 border border-sky-400/25 items-center justify-center text-sky-200 transition shrink-0"
+              aria-label="Speak prompt using microphone"
+              title="Voice Input"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+              </svg>
+            </button>
+
+            <button
+              id="send-btn"
+              type="button"
+              class="w-10 h-10 rounded-full glow-blue-btn flex items-center justify-center text-white shrink-0"
+              aria-label="Send message"
+            >
+              <svg class="w-4 h-4 translate-x-[1px]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Assign Task Modal -->
+  <div
+    id="task-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="task-modal-title"
+  >
+    <div class="w-full max-w-lg rounded-3xl glass-panel p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-sky-400/20 pb-3">
+        <div>
+          <h2 id="task-modal-title" class="text-lg font-semibold text-white">Assign Automation Task</h2>
+          <p class="text-xs text-sky-300/80">Give OREO Agent a clear objective, steps, or workflow command.</p>
+        </div>
+        <button id="close-task-modal" type="button" class="p-2 rounded-xl text-sky-200 hover:bg-sky-500/15">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="task-title-input" class="block text-xs font-medium text-sky-200 mb-1">Task Title</label>
+          <input
+            id="task-title-input"
+            type="text"
+            placeholder="e.g., Draft daily summary & action checklist"
+            class="w-full rounded-xl bg-slate-950/75 border border-sky-400/30 px-3.5 py-2.5 text-sm text-white placeholder-sky-300/45 focus:outline-none focus:border-sky-400"
+          />
+        </div>
+
+        <div>
+          <label for="task-details-input" class="block text-xs font-medium text-sky-200 mb-1">Task Instructions & Expected Output</label>
+          <textarea
+            id="task-details-input"
+            rows="4"
+            placeholder="Describe what OREO Agent should automate, organize, or execute..."
+            class="w-full rounded-xl bg-slate-950/75 border border-sky-400/30 px-3.5 py-2.5 text-sm text-white placeholder-sky-300/45 focus:outline-none focus:border-sky-400"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button
+          id="cancel-task-btn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-400/25 text-sm text-sky-100 transition"
+        >
+          Cancel
+        </button>
+        <button
+          id="submit-task-btn"
+          type="button"
+          class="px-4 py-2 rounded-xl glow-blue-btn text-sm font-medium text-white"
+        >
+          Run Task
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal: Server / API Connection + Voice Synthesis -->
+  <div
+    id="settings-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="settings-modal-title"
+  >
+    <div class="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl glass-panel p-5 sm:p-6 space-y-5">
+      <div class="flex items-center justify-between border-b border-sky-400/20 pb-3">
+        <div>
+          <h2 id="settings-modal-title" class="text-lg font-semibold text-white">OREO Agent Settings</h2>
+          <p class="text-xs text-sky-300/80">Configure your server/API connection and AI voice preferences.</p>
+        </div>
+        <button id="close-settings-modal" type="button" class="p-2 rounded-xl text-sky-200 hover:bg-sky-500/15">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Server & API Connection Section -->
+      <section class="space-y-3 rounded-2xl bg-slate-950/55 border border-sky-400/20 p-4">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold text-sky-200">Server & API Connection</h3>
+          <span id="connection-status-badge" class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-200 border border-amber-400/30">
+            Local Mode
+          </span>
+        </div>
+
+        <div>
+          <label for="api-base-url" class="block text-xs font-medium text-sky-200 mb-1">Server / API Base URL</label>
+          <input
+            id="api-base-url"
+            type="url"
+            placeholder="https://your-server.example.com/v1"
+            class="w-full rounded-xl bg-slate-950/80 border border-sky-400/30 px-3.5 py-2 text-sm text-white placeholder-sky-300/40 focus:outline-none focus:border-sky-400"
+          />
+          <p class="text-[11px] text-sky-300/70 mt-1">Supports OpenAI-compatible endpoints (e.g., <code>/v1/chat/completions</code>) or custom JSON endpoints.</p>
+        </div>
+
+        <div>
+          <label for="api-key-input" class="block text-xs font-medium text-sky-200 mb-1">API Key</label>
+          <input
+            id="api-key-input"
+            type="password"
+            placeholder="Enter your API key"
+            class="w-full rounded-xl bg-slate-950/80 border border-sky-400/30 px-3.5 py-2 text-sm text-white placeholder-sky-300/40 focus:outline-none focus:border-sky-400"
+          />
+        </div>
+
+        <div>
+          <label for="api-model-input" class="block text-xs font-medium text-sky-200 mb-1">Model Name</label>
+          <input
+            id="api-model-input"
+            type="text"
+            placeholder="gpt-4o-mini"
+            class="w-full rounded-xl bg-slate-950/80 border border-sky-400/30 px-3.5 py-2 text-sm text-white placeholder-sky-300/40 focus:outline-none focus:border-sky-400"
+          />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button
+            id="connect-server-btn"
+            type="button"
+            class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs sm:text-sm font-medium text-sky-100 transition"
+          >
+            Connect to Server
+          </button>
+          <span id="connection-detail-text" class="text-xs text-sky-300/80">No external server connected.</span>
+        </div>
+      </section>
+
+      <!-- AI Voice / Text-to-Speech Section -->
+      <section class="space-y-3 rounded-2xl bg-slate-950/55 border border-sky-400/20 p-4">
+        <h3 class="text-sm font-semibold text-sky-200">AI Voice Output</h3>
+
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-medium text-white">Listen to AI Voice</div>
+            <div class="text-xs text-sky-300/75">Automatically speak OREO Agent replies out loud</div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input id="voice-enabled-toggle" type="checkbox" class="sr-only peer" />
+            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-500"></div>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label for="voice-gender-select" class="block text-xs font-medium text-sky-200 mb-1">Voice Gender</label>
+            <select
+              id="voice-gender-select"
+              class="w-full rounded-xl bg-slate-950/80 border border-sky-400/30 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400"
+            >
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
+          </div>
+
+          <div class="flex items-end">
+            <button
+              id="test-voice-btn"
+              type="button"
+              class="w-full px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-xs sm:text-sm font-medium text-sky-100 transition"
+            >
+              Test Voice Sample
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Save & Cancel -->
+      <div class="flex items-center justify-end gap-2.5 pt-1">
+        <button
+          id="cancel-settings-btn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-400/25 text-sm text-sky-100 transition"
+        >
+          Close
+        </button>
+        <button
+          id="save-settings-btn"
+          type="button"
+          class="px-5 py-2 rounded-xl glow-blue-btn text-sm font-medium text-white"
+        >
+          Save Settings
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast / Status Notification Banner -->
+  <div
+    id="toast-banner"
+    class="fixed top-20 right-4 z-50 hidden max-w-xs rounded-2xl glass-panel px-4 py-2.5 text-xs sm:text-sm text-sky-100 shadow-lg"
+    role="status"
+  ></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Storage keys for local persistence in browser localStorage
+      const STORAGE_KEYS = {
+        CHATS: "oreo_agent_chats_v1",
+        ACTIVE_CHAT_ID: "oreo_agent_active_chat_v1",
+        SETTINGS: "oreo_agent_settings_v1"
+      };
+
+      const DEFAULT_SETTINGS = {
+        apiBaseUrl: "",
+        apiKey: "",
+        model: "gpt-4o-mini",
+        connectionStatus: "Local Mode", // "Local Mode" | "Connected" | "Error"
+        connectionMessage: "No external server connected.",
+        voiceEnabled: false,
+        voiceGender: "female" // "female" | "male"
+      };
+
+      // Application state
+      let state = {
+        chats: [],
+        activeChatId: null,
+        settings: { ...DEFAULT_SETTINGS },
+        pendingAttachment: null, // { kind: 'image'|'video', name, size, dataUrl }
+        isBusy: false
+      };
+
+      // DOM element references
+      const els = {
+        sidebar: document.getElementById("sidebar"),
+        drawerBackdrop: document.getElementById("drawer-backdrop"),
+        menuToggleBtn: document.getElementById("menu-toggle-btn"),
+        closeDrawerBtn: document.getElementById("close-drawer-btn"),
+        newChatBtn: document.getElementById("new-chat-btn"),
+        quickTaskNavBtn: document.getElementById("quick-task-nav-btn"),
+        openSettingsBtn: document.getElementById("open-settings-btn"),
+        sidebarSettingsQuick: document.getElementById("sidebar-settings-quick"),
+        headerSettingsBtn: document.getElementById("header-settings-btn"),
+        clearAllChatsBtn: document.getElementById("clear-all-chats-btn"),
+        chatList: document.getElementById("chat-list"),
+        sidebarConnDot: document.getElementById("sidebar-conn-dot"),
+        sidebarServerStatus: document.getElementById("sidebar-server-status"),
+        headerModeBadge: document.getElementById("header-mode-badge"),
+        headerVoiceBtn: document.getElementById("header-voice-btn"),
+        headerVoiceLabel: document.getElementById("header-voice-label"),
+        robotHero: document.getElementById("robot-hero"),
+        messagesContainer: document.getElementById("messages-container"),
+        chatScrollArea: document.getElementById("chat-scroll-area"),
+        typingIndicator: document.getElementById("typing-indicator"),
+        attachmentPreviewBar: document.getElementById("attachment-preview-bar"),
+        attachmentThumbWrap: document.getElementById("attachment-thumb-wrap"),
+        attachmentName: document.getElementById("attachment-name"),
+        attachmentMeta: document.getElementById("attachment-meta"),
+        removeAttachmentBtn: document.getElementById("remove-attachment-btn"),
+        plusBtn: document.getElementById("plus-btn"),
+        plusMenu: document.getElementById("plus-menu"),
+        menuUploadImage: document.getElementById("menu-upload-image"),
+        menuUploadVideo: document.getElementById("menu-upload-video"),
+        menuAssignTask: document.getElementById("menu-assign-task"),
+        imageFileInput: document.getElementById("image-file-input"),
+        videoFileInput: document.getElementById("video-file-input"),
+        messageInput: document.getElementById("message-input"),
+        voicePromptBtn: document.getElementById("voice-prompt-btn"),
+        sendBtn: document.getElementById("send-btn"),
+        // Task Modal
+        taskModal: document.getElementById("task-modal"),
+        closeTaskModal: document.getElementById("close-task-modal"),
+        cancelTaskBtn: document.getElementById("cancel-task-btn"),
+        taskTitleInput: document.getElementById("task-title-input"),
+        taskDetailsInput: document.getElementById("task-details-input"),
+        submitTaskBtn: document.getElementById("submit-task-btn"),
+        // Settings Modal
+        settingsModal: document.getElementById("settings-modal"),
+        closeSettingsModal: document.getElementById("close-settings-modal"),
+        cancelSettingsBtn: document.getElementById("cancel-settings-btn"),
+        saveSettingsBtn: document.getElementById("save-settings-btn"),
+        apiBaseUrlInput: document.getElementById("api-base-url"),
+        apiKeyInput: document.getElementById("api-key-input"),
+        apiModelInput: document.getElementById("api-model-input"),
+        connectServerBtn: document.getElementById("connect-server-btn"),
+        connectionStatusBadge: document.getElementById("connection-status-badge"),
+        connectionDetailText: document.getElementById("connection-detail-text"),
+        voiceEnabledToggle: document.getElementById("voice-enabled-toggle"),
+        voiceGenderSelect: document.getElementById("voice-gender-select"),
+        testVoiceBtn: document.getElementById("test-voice-btn"),
+        toastBanner: document.getElementById("toast-banner")
+      };
+
+      let toastTimer = null;
+
+      function showToast(message) {
+        if (!els.toastBanner) return;
+        els.toastBanner.textContent = message;
+        els.toastBanner.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toastBanner.classList.add("hidden");
+        }, 2800);
+      }
+
+      function formatTimeNow() {
+        return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      }
+
+      function generateId(prefix = "id") {
+        return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      // Load saved settings & chats from localStorage
+      function loadFromStorage() {
+        try {
+          const rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+          if (rawSettings) {
+            state.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(rawSettings) };
+          }
+        } catch (err) {
+          console.error("Failed to load settings:", err);
+        }
+
+        try {
+          const rawChats = localStorage.getItem(STORAGE_KEYS.CHATS);
+          if (rawChats) {
+            const parsed = JSON.parse(rawChats);
+            if (Array.isArray(parsed)) {
+              state.chats = parsed;
+            }
+          }
+        } catch (err) {
+          console.error("Failed to load chats:", err);
+        }
+
+        const savedActiveId = localStorage.getItem(STORAGE_KEYS.ACTIVE_CHAT_ID);
+        if (state.chats.length === 0) {
+          const initialChat = createNewChatObject("Welcome to OREO Agent", [
+            {
+              id: generateId("msg"),
+              role: "assistant",
+              text: "Hello! I am OREO Agent. Ask me anything, upload an image or video using +, or assign an automation task to get started.",
+              timestamp: formatTimeNow()
+            }
+          ]);
+          state.chats.push(initialChat);
+          state.activeChatId = initialChat.id;
+          persistChats();
+        } else if (savedActiveId && state.chats.some((c) => c.id === savedActiveId)) {
+          state.activeChatId = savedActiveId;
+        } else {
+          state.activeChatId = state.chats[0].id;
+        }
+      }
+
+      function persistChats() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(state.chats));
+          if (state.activeChatId) {
+            localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT_ID, state.activeChatId);
+          }
+        } catch (err) {
+          console.warn("Storage quota or write error:", err);
+          showToast("Storage full: try clearing older attachments or chats.");
+        }
+      }
+
+      function persistSettings() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+        } catch (err) {
+          console.error("Failed to save settings:", err);
+        }
+      }
+
+      function createNewChatObject(title = "New Chat", messages = []) {
+        return {
+          id: generateId("chat"),
+          title,
+          updatedAt: Date.now(),
+          messages
+        };
+      }
+
+      function getActiveChat() {
+        return state.chats.find((c) => c.id === state.activeChatId) || state.chats[0] || null;
+      }
+
+      // Sidebar & Mobile Drawer helpers
+      function openDrawer() {
+        els.sidebar.classList.remove("-translate-x-full");
+        els.drawerBackdrop.classList.remove("hidden");
+      }
+
+      function closeDrawer() {
+        els.sidebar.classList.add("-translate-x-full");
+        els.drawerBackdrop.classList.add("hidden");
+      }
+
+      function toggleMenuOrDrawer() {
+        if (window.innerWidth < 1024) {
+          const isClosed = els.sidebar.classList.contains("-translate-x-full");
+          if (isClosed) openDrawer();
+          else closeDrawer();
+        } else {
+          // On desktop, toggle sidebar visibility cleanly
+          els.sidebar.classList.toggle("hidden");
+        }
+      }
+
+      // Render Saved Chat Sessions List in Blue Style
+      function renderChatList() {
+        els.chatList.innerHTML = "";
+        const sortedChats = [...state.chats].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+        if (sortedChats.length === 0) {
+          els.chatList.innerHTML =
+            '<div class="text-xs text-sky-300/65 px-3 py-4 text-center rounded-xl bg-slate-950/40 border border-sky-400/15">No saved chats yet. Start a new chat!</div>';
+          return;
+        }
+
+        sortedChats.forEach((chat) => {
+          const isActive = chat.id === state.activeChatId;
+          const lastMsg = chat.messages && chat.messages.length > 0 ? chat.messages[chat.messages.length - 1].text : "Empty conversation";
+          const item = document.createElement("div");
+          item.className = `group flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl cursor-pointer ${
+            isActive ? "chat-item-active" : "chat-item-idle"
+          }`;
+
+          item.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="text-sm font-medium text-white truncate">${escapeHtml(chat.title || "New Chat")}</div>
+              <div class="text-[11px] text-sky-200/70 truncate">${escapeHtml(lastMsg)}</div>
+            </div>
+            <button
+              type="button"
+              data-delete-chat="${escapeHtml(chat.id)}"
+              class="p-1.5 rounded-lg text-sky-300/70 hover:text-rose-300 hover:bg-rose-500/15 transition shrink-0"
+              aria-label="Delete chat"
+              title="Delete chat"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          `;
+
+          item.addEventListener("click", (e) => {
+            const delBtn = e.target.closest("[data-delete-chat]");
+            if (delBtn) {
+              e.stopPropagation();
+              deleteChat(delBtn.getAttribute("data-delete-chat"));
+              return;
+            }
+            state.activeChatId = chat.id;
+            persistChats();
+            renderChatList();
+            renderMessages();
+            if (window.innerWidth < 1024) closeDrawer();
+          });
+
+          els.chatList.appendChild(item);
+        });
+      }
+
+      function deleteChat(chatId) {
+        state.chats = state.chats.filter((c) => c.id !== chatId);
+        if (state.chats.length === 0) {
+          const fresh = createNewChatObject("New Chat", []);
+          state.chats.push(fresh);
+          state.activeChatId = fresh.id;
+        } else if (state.activeChatId === chatId) {
+          state.activeChatId = state.chats[0].id;
+        }
+        persistChats();
+        renderChatList();
+        renderMessages();
+        showToast("Chat removed.");
+      }
+
+      function startNewChat() {
+        const fresh = createNewChatObject("New Chat", []);
+        state.chats.unshift(fresh);
+        state.activeChatId = fresh.id;
+        state.pendingAttachment = null;
+        renderAttachmentPreview();
+        persistChats();
+        renderChatList();
+        renderMessages();
+        if (window.innerWidth < 1024) closeDrawer();
+        els.messageInput.focus();
+      }
+
+      // Render active chat messages
+      function renderMessages() {
+        const chat = getActiveChat();
+        els.messagesContainer.innerHTML = "";
+
+        if (!chat || !chat.messages || chat.messages.length === 0) {
+          els.robotHero.classList.remove("hidden");
+          return;
+        }
+
+        els.robotHero.classList.remove("hidden");
+
+        chat.messages.forEach((msg) => {
+          const isUser = msg.role === "user";
+          const row = document.createElement("div");
+          row.className = `flex items-end gap-2.5 ${isUser ? "justify-end" : "justify-start"}`;
+
+          let mediaHtml = "";
+          if (msg.attachment && msg.attachment.dataUrl) {
+            if (msg.attachment.kind === "image") {
+              mediaHtml = `
+                <div class="mb-2">
+                  <img src="${msg.attachment.dataUrl}" alt="${escapeHtml(msg.attachment.name)}" class="max-h-60 w-auto rounded-xl border border-white/20 object-cover" />
+                </div>
+              `;
+            } else if (msg.attachment.kind === "video") {
+              mediaHtml = `
+                <div class="mb-2">
+                  <video src="${msg.attachment.dataUrl}" controls class="max-h-60 w-full max-w-xs rounded-xl border border-white/20 bg-black"></video>
+                </div>
+              `;
+            }
+          }
+
+          let taskBadgeHtml = "";
+          if (msg.taskTitle) {
+            taskBadgeHtml = `
+              <div class="mb-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-cyan-400/20 text-cyan-200 border border-cyan-300/35">
+                <span>Task: ${escapeHtml(msg.taskTitle)}</span>
+              </div>
+            `;
+          }
+
+          const speakBtnHtml = !isUser
+            ? `
+              <button
+                type="button"
+                data-speak-text="${escapeHtml(msg.text)}"
+                class="inline-flex items-center gap-1 text-[11px] text-sky-300 hover:text-white transition"
+                title="Listen to this response"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M11 5L6 9H2v6h4l5 4V5z" />
+                </svg>
+                <span>Listen</span>
+              </button>
+            `
+            : "";
+
+          const avatarHtml = !isUser
+            ? `
+              <div class="w-8 h-8 rounded-full bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-xs font-bold text-sky-200 shrink-0">
+                O
+              </div>
+            `
+            : "";
+
+          const userAvatarHtml = isUser
+            ? `
+              <div class="w-8 h-8 rounded-full bg-blue-600/40 border border-sky-300/40 flex items-center justify-center text-xs font-semibold text-white shrink-0">
+                U
+              </div>
+            `
+            : "";
+
+          row.innerHTML = `
+            ${avatarHtml}
+            <div class="max-w-[82%] sm:max-w-[70%] flex flex-col ${isUser ? "items-end" : "items-start"}">
+              <div class="rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words ${
+                isUser ? "chat-bubble-user text-white rounded-br-sm" : "chat-bubble-ai text-sky-50 rounded-bl-sm"
+              }">
+                ${taskBadgeHtml}
+                ${mediaHtml}
+                <div>${escapeHtml(msg.text)}</div>
+              </div>
+              <div class="flex items-center gap-2.5 mt-1 px-1 text-[11px] text-sky-300/70">
+                <span>${escapeHtml(msg.timestamp || "")}</span>
+                ${speakBtnHtml}
+              </div>
+            </div>
+            ${userAvatarHtml}
+          `;
+
+          const speakBtn = row.querySelector("[data-speak-text]");
+          if (speakBtn) {
+            speakBtn.addEventListener("click", () => {
+              speakText(speakBtn.getAttribute("data-speak-text"), true);
+            });
+          }
+
+          els.messagesContainer.appendChild(row);
+        });
+
+        scrollToBottom();
+      }
+
+      function scrollToBottom() {
+        requestAnimationFrame(() => {
+          els.chatScrollArea.scrollTop = els.chatScrollArea.scrollHeight;
+        });
+      }
+
+      // Speech synthesis with Female / Male voice selection and pitch/rate fallback
+      function pickVoiceForGender(gender) {
+        if (!("speechSynthesis" in window)) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (voices.length === 0) return null;
+
+        const englishVoices = voices.filter((v) => /en(-|_|$)/i.test(v.lang));
+        const pool = englishVoices.length > 0 ? englishVoices : voices;
+
+        const femaleHints = ["female", "zira", "samantha", "victoria", "karen", "moira", "tessa", "fiona", "google uk english female", "google us english"];
+        const maleHints = ["male", "david", "mark", "daniel", "alex", "fred", "rishi", "google uk english male"];
+
+        const hints = gender === "male" ? maleHints : femaleHints;
+        for (const hint of hints) {
+          const found = pool.find((v) => v.name.toLowerCase().includes(hint));
+          if (found) return found;
+        }
+        return pool[0];
+      }
+
+      function speakText(text, force = false) {
+        if (!text) return;
+        if (!force && !state.settings.voiceEnabled) return;
+        if (!("speechSynthesis" in window)) {
+          if (force) showToast("Speech synthesis is not supported on this browser.");
+          return;
+        }
+
+        try {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(text);
+          const gender = state.settings.voiceGender === "male" ? "male" : "female";
+          const selectedVoice = pickVoiceForGender(gender);
+
+          if (selectedVoice) {
+            utterance.voice = selectedVoice;
+          }
+
+          // Pitch & rate fallback when specific gender voice isn't installed
+          if (gender === "female") {
+            utterance.pitch = selectedVoice && /male|david|mark|daniel/i.test(selectedVoice.name) ? 1.25 : 1.12;
+            utterance.rate = 1.02;
+          } else {
+            utterance.pitch = selectedVoice && /female|zira|samantha|victoria/i.test(selectedVoice.name) ? 0.82 : 0.9;
+            utterance.rate = 0.98;
+          }
+
+          window.speechSynthesis.speak(utterance);
+        } catch (err) {
+          console.error("TTS playback failed:", err);
+        }
+      }
+
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.onvoiceschanged = () => {
+          pickVoiceForGender(state.settings.voiceGender);
+        };
+      }
+
+      // Sync UI badges & controls with current settings
+      function syncSettingsUI() {
+        const { connectionStatus, connectionMessage, voiceEnabled, voiceGender, apiBaseUrl, apiKey, model } = state.settings;
+
+        els.sidebarServerStatus.textContent = connectionStatus;
+        els.headerModeBadge.textContent = connectionStatus;
+
+        if (connectionStatus === "Connected") {
+          els.sidebarConnDot.className = "w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]";
+          els.connectionStatusBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-400/35";
+        } else if (connectionStatus === "Error") {
+          els.sidebarConnDot.className = "w-2 h-2 rounded-full bg-rose-400";
+          els.connectionStatusBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-500/20 text-rose-200 border border-rose-400/35";
+        } else {
+          els.sidebarConnDot.className = "w-2 h-2 rounded-full bg-amber-400";
+          els.connectionStatusBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-200 border border-amber-400/35";
+        }
+
+        els.connectionStatusBadge.textContent = connectionStatus;
+        els.connectionDetailText.textContent = connectionMessage || "Local Mode active.";
+
+        els.headerVoiceLabel.textContent = voiceEnabled ? `Voice On (${voiceGender === "male" ? "Male" : "Female"})` : "Voice Off";
+        if (voiceEnabled) {
+          els.headerVoiceBtn.classList.add("bg-sky-500/30", "border-sky-300/60");
+        } else {
+          els.headerVoiceBtn.classList.remove("bg-sky-500/30", "border-sky-300/60");
+        }
+
+        // Populate modal fields
+        els.apiBaseUrlInput.value = apiBaseUrl || "";
+        els.apiKeyInput.value = apiKey || "";
+        els.apiModelInput.value = model || "gpt-4o-mini";
+        els.voiceEnabledToggle.checked = Boolean(voiceEnabled);
+        els.voiceGenderSelect.value = voiceGender === "male" ? "male" : "female";
+      }
+
+      // Build endpoint URL cleanly
+      function resolveChatCompletionsUrl(baseUrl) {
+        const trimmed = (baseUrl || "").trim().replace(/\/+$/, "");
+        if (!trimmed) return "";
+        if (trimmed.endsWith("/chat/completions")) return trimmed;
+        if (trimmed.endsWith("/v1")) return `${trimmed}/chat/completions`;
+        return `${trimmed}/v1/chat/completions`;
+      }
+
+      // Test / Connect to Server
+      async function testServerConnection() {
+        const baseUrl = els.apiBaseUrlInput.value.trim();
+        const apiKey = els.apiKeyInput.value.trim();
+        const model = els.apiModelInput.value.trim() || "gpt-4o-mini";
+
+        if (!baseUrl) {
+          state.settings.apiBaseUrl = "";
+          state.settings.apiKey = apiKey;
+          state.settings.model = model;
+          state.settings.connectionStatus = "Local Mode";
+          state.settings.connectionMessage = "No server URL entered. Running in Local Mode.";
+          persistSettings();
+          syncSettingsUI();
+          showToast("Switched to Local Mode.");
+          return;
+        }
+
+        els.connectServerBtn.disabled = true;
+        els.connectServerBtn.textContent = "Connecting...";
+        els.connectionStatusBadge.textContent = "Testing...";
+
+        try {
+          const endpoint = resolveChatCompletionsUrl(baseUrl);
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 7000);
+
+          const headers = { "Content-Type": "application/json" };
+          if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
+
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers,
+            signal: controller.signal,
+            body: JSON.stringify({
+              model,
+              messages: [{ role: "user", content: "ping" }],
+              max_tokens: 5
+            })
+          });
+          clearTimeout(timeoutId);
+
+          if (res.ok) {
+            state.settings.apiBaseUrl = baseUrl;
+            state.settings.apiKey = apiKey;
+            state.settings.model = model;
+            state.settings.connectionStatus = "Connected";
+            state.settings.connectionMessage = `Connected to ${baseUrl}`;
+            showToast("Connected to server!");
+          } else {
+            // Reachable server returned non-200 (e.g. auth check)
+            state.settings.apiBaseUrl = baseUrl;
+            state.settings.apiKey = apiKey;
+            state.settings.model = model;
+            state.settings.connectionStatus = "Error";
+            state.settings.connectionMessage = `Server responded with HTTP ${res.status}. Check API key or endpoint.`;
+            showToast(`Server check returned HTTP ${res.status}.`);
+          }
+        } catch (err) {
+          state.settings.apiBaseUrl = baseUrl;
+          state.settings.apiKey = apiKey;
+          state.settings.model = model;
+          state.settings.connectionStatus = "Error";
+          state.settings.connectionMessage = "Could not reach server (network/CORS/timeout). Fallback enabled.";
+          showToast("Unable to connect to server.");
+        } finally {
+          els.connectServerBtn.disabled = false;
+          els.connectServerBtn.textContent = "Connect to Server";
+          persistSettings();
+          syncSettingsUI();
+        }
+      }
+
+      // Generate AI response (uses configured server/API if available, with clean fallback)
+      async function fetchOreoResponse(chat, latestUserText, attachment) {
+        const { apiBaseUrl, apiKey, model } = state.settings;
+        const endpoint = resolveChatCompletionsUrl(apiBaseUrl);
+
+        if (endpoint) {
+          try {
+            const historyMessages = (chat.messages || []).slice(-10).map((m) => ({
+              role: m.role === "assistant" ? "assistant" : "user",
+              content: m.text
+            }));
+
+            const headers = { "Content-Type": "application/json" };
+            if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
+
+            const bodyPayload = {
+              model: model || "gpt-4o-mini",
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    "You are OREO Agent, a clear, accurate, and helpful AI assistant and task execution companion. Do not invent personal details. Give direct, structured, and useful answers in English."
+                },
+                ...historyMessages
+              ]
+            };
+
+            const res = await fetch(endpoint, {
+              method: "POST",
+              headers,
+              body: JSON.stringify(bodyPayload)
+            });
+
+            if (res.ok) {
+              const data = await res.json();
+              const content =
+                data?.choices?.[0]?.message?.content ||
+                data?.reply ||
+                data?.message ||
+                data?.output;
+
+              if (typeof content === "string" && content.trim()) {
+                state.settings.connectionStatus = "Connected";
+                state.settings.connectionMessage = `Connected to ${apiBaseUrl}`;
+                persistSettings();
+                syncSettingsUI();
+                return content.trim();
+              }
+            }
+          } catch (err) {
+            console.warn("Remote API call fell back to local response:", err);
+          }
+        }
+
+        // Clean built-in English assistant fallback when no API/server is configured or reachable
+        const lower = latestUserText.toLowerCase();
+        if (attachment && attachment.kind === "image") {
+          return `I received your image "${attachment.name}". ${
+            latestUserText ? `Regarding "${latestUserText}": ` : ""
+          }Connect a vision-enabled server in Settings for deep image analysis, or tell me what task you want me to organize around this image.`;
+        }
+        if (attachment && attachment.kind === "video") {
+          return `I received your video "${attachment.name}". ${
+            latestUserText ? `Note on your request: "${latestUserText}". ` : ""
+          }Connect your automation backend in Settings to process video workflows, or share timestamps and goals here.`;
+        }
+        if (lower.includes("task") || lower.includes("automate") || lower.includes("workflow")) {
+          return `Task queued with OREO Agent:\n1. Clarify target outcome and inputs\n2. Break execution into repeatable steps\n3. Run via your connected server/API (or prepare a structured checklist here)\n\nShare any specific schedule, tool, or output format you need.`;
+        }
+        return `OREO Agent here. I noted: "${latestUserText}". Configure your Server / API Base URL and API Key in Settings to connect a live model, or tell me the exact task or answer you need.`;
+      }
+
+      // Send message / task handler
+      async function handleSendMessage(customText = "", taskMeta = null) {
+        if (state.isBusy) return;
+        const rawText = (customText || els.messageInput.value || "").trim();
+        const attachment = state.pendingAttachment ? { ...state.pendingAttachment } : null;
+
+        if (!rawText && !attachment) {
+          showToast("Type a message, attach media, or assign a task first.");
+          return;
+        }
+
+        const chat = getActiveChat();
+        if (!chat) return;
+
+        const messageText = rawText || (attachment ? `Uploaded ${attachment.kind}: ${attachment.name}` : "");
+
+        // Update chat title from first user prompt
+        if (chat.title === "New Chat" || chat.title === "Welcome to OREO Agent") {
+          const cleanTitle = (taskMeta?.title || messageText).slice(0, 38);
+          chat.title = cleanTitle || "New Chat";
+        }
+
+        const userMsg = {
+          id: generateId("msg"),
+          role: "user",
+          text: messageText,
+          taskTitle: taskMeta?.title || "",
+          attachment,
+          timestamp: formatTimeNow()
+        };
+
+        chat.messages.push(userMsg);
+        chat.updatedAt = Date.now();
+
+        if (!customText) {
+          els.messageInput.value = "";
+        }
+        state.pendingAttachment = null;
+        renderAttachmentPreview();
+        persistChats();
+        renderChatList();
+        renderMessages();
+
+        state.isBusy = true;
+        els.typingIndicator.classList.remove("hidden");
+        scrollToBottom();
+
+        try {
+          const replyText = await fetchOreoResponse(chat, messageText, attachment);
+          const aiMsg = {
+            id: generateId("msg"),
+            role: "assistant",
+            text: replyText,
+            timestamp: formatTimeNow()
+          };
+          chat.messages.push(aiMsg);
+          chat.updatedAt = Date.now();
+          persistChats();
+          renderChatList();
+          renderMessages();
+          speakText(replyText, false);
+        } finally {
+          state.isBusy = false;
+          els.typingIndicator.classList.add("hidden");
+          scrollToBottom();
+        }
+      }
+
+      // Attachment preview helpers
+      function renderAttachmentPreview() {
+        if (!state.pendingAttachment) {
+          els.attachmentPreviewBar.classList.add("hidden");
+          els.attachmentThumbWrap.innerHTML = "";
+          return;
+        }
+
+        const { kind, name, size, dataUrl } = state.pendingAttachment;
+        els.attachmentPreviewBar.classList.remove("hidden");
+        els.attachmentName.textContent = name;
+        const kb = size ? `${Math.max(1, Math.round(size / 1024))} KB` : "";
+        els.attachmentMeta.textContent = `${kind === "image" ? "Image" : "Video"} attachment${kb ? ` · ${kb}` : ""}`;
+
+        if (kind === "image") {
+          els.attachmentThumbWrap.innerHTML = `<img src="${dataUrl}" alt="${escapeHtml(name)}" class="w-full h-full object-cover" />`;
+        } else {
+          els.attachmentThumbWrap.innerHTML = `
+            <svg class="w-6 h-6 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+          `;
+        }
+      }
+
+      function handleFileSelected(file, kind) {
+        if (!file) return;
+        // Guard against huge files overflowing localStorage
+        if (file.size > 6 * 1024 * 1024) {
+          showToast("Please choose a smaller file (under 6 MB) for local chat storage.");
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.pendingAttachment = {
+            kind,
+            name: file.name,
+            size: file.size,
+            dataUrl: reader.result
+          };
+          renderAttachmentPreview();
+          closePlusMenu();
+          showToast(`${kind === "image" ? "Image" : "Video"} attached.`);
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // "+" Pop-up Menu toggle
+      function openPlusMenu() {
+        els.plusMenu.classList.remove("hidden");
+        els.plusBtn.setAttribute("aria-expanded", "true");
+      }
+
+      function closePlusMenu() {
+        els.plusMenu.classList.add("hidden");
+        els.plusBtn.setAttribute("aria-expanded", "false");
+      }
+
+      function togglePlusMenu() {
+        const isHidden = els.plusMenu.classList.contains("hidden");
+        if (isHidden) openPlusMenu();
+        else closePlusMenu();
+      }
+
+      // Modals open/close
+      function openTaskModal() {
+        closePlusMenu();
+        if (window.innerWidth < 1024) closeDrawer();
+        els.taskTitleInput.value = "";
+        els.taskDetailsInput.value = "";
+        els.taskModal.classList.remove("hidden");
+        els.taskModal.classList.add("flex");
+        els.taskTitleInput.focus();
+      }
+
+      function closeTaskModal() {
+        els.taskModal.classList.add("hidden");
+        els.taskModal.classList.remove("flex");
+      }
+
+      function openSettingsModal() {
+        if (window.innerWidth < 1024) closeDrawer();
+        syncSettingsUI();
+        els.settingsModal.classList.remove("hidden");
+        els.settingsModal.classList.add("flex");
+      }
+
+      function closeSettingsModal() {
+        els.settingsModal.classList.add("hidden");
+        els.settingsModal.classList.remove("flex");
+      }
+
+      // Optional browser speech-to-text for mic button
+      function triggerVoicePrompt() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+          showToast("Voice input is not supported in this browser.");
+          return;
+        }
+        try {
+          const recognition = new SpeechRecognition();
+          recognition.lang = "en-US";
+          recognition.interimResults = false;
+          showToast("Listening...");
+          recognition.onresult = (event) => {
+            const transcript = event.results?.[0]?.[0]?.transcript || "";
+            if (transcript) {
+              els.messageInput.value = transcript;
+              els.messageInput.focus();
+            }
+          };
+          recognition.onerror = () => {
+            showToast("Could not capture voice input.");
+          };
+          recognition.start();
+        } catch (err) {
+          showToast("Microphone permission or speech engine unavailable.");
+        }
+      }
+
+      // Attach all event listeners
+      function bindEvents() {
+        els.menuToggleBtn.addEventListener("click", toggleMenuOrDrawer);
+        els.closeDrawerBtn.addEventListener("click", closeDrawer);
+        els.drawerBackdrop.addEventListener("click", closeDrawer);
+
+        els.newChatBtn.addEventListener("click", startNewChat);
+        els.quickTaskNavBtn.addEventListener("click", openTaskModal);
+
+        els.openSettingsBtn.addEventListener("click", openSettingsModal);
+        els.sidebarSettingsQuick.addEventListener("click", openSettingsModal);
+        els.headerSettingsBtn.addEventListener("click", openSettingsModal);
+
+        els.clearAllChatsBtn.addEventListener("click", () => {
+          state.chats = [];
+          const fresh = createNewChatObject("New Chat", []);
+          state.chats.push(fresh);
+          state.activeChatId = fresh.id;
+          persistChats();
+          renderChatList();
+          renderMessages();
+          showToast("All chats cleared.");
+        });
+
+        els.headerVoiceBtn.addEventListener("click", () => {
+          state.settings.voiceEnabled = !state.settings.voiceEnabled;
+          persistSettings();
+          syncSettingsUI();
+          showToast(state.settings.voiceEnabled ? "AI Voice enabled." : "AI Voice muted.");
+          if (state.settings.voiceEnabled) {
+            speakText("Voice output is now enabled.", true);
+          }
+        });
+
+        // Plus menu & file uploads
+        els.plusBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          togglePlusMenu();
+        });
+
+        document.addEventListener("click", (e) => {
+          if (!els.plusMenu.classList.contains("hidden") && !els.plusMenu.contains(e.target) && !els.plusBtn.contains(e.target)) {
+            closePlusMenu();
+          }
+        });
+
+        els.menuUploadImage.addEventListener("click", () => {
+          closePlusMenu();
+          els.imageFileInput.click();
+        });
+
+        els.menuUploadVideo.addEventListener("click", () => {
+          closePlusMenu();
+          els.videoFileInput.click();
+        });
+
+        els.menuAssignTask.addEventListener("click", openTaskModal);
+
+        els.imageFileInput.addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          handleFileSelected(file, "image");
+          e.target.value = "";
+        });
+
+        els.videoFileInput.addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          handleFileSelected(file, "video");
+          e.target.value = "";
+        });
+
+        els.removeAttachmentBtn.addEventListener("click", () => {
+          state.pendingAttachment = null;
+          renderAttachmentPreview();
+        });
+
+        // Message input & send
+        els.sendBtn.addEventListener("click", () => handleSendMessage());
+        els.messageInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            handleSendMessage();
+          }
+        });
+
+        els.voicePromptBtn.addEventListener("click", triggerVoicePrompt);
+
+        // Task Modal events
+        els.closeTaskModal.addEventListener("click", closeTaskModal);
+        els.cancelTaskBtn.addEventListener("click", closeTaskModal);
+        els.submitTaskBtn.addEventListener("click", () => {
+          const title = (els.taskTitleInput.value || "").trim() || "Automation Task";
+          const details = (els.taskDetailsInput.value || "").trim();
+          if (!details && !els.taskTitleInput.value.trim()) {
+            showToast("Please enter a task title or instructions.");
+            return;
+          }
+          const promptText = details ? `${title}\n${details}` : title;
+          closeTaskModal();
+          handleSendMessage(promptText, { title });
+        });
+
+        // Settings Modal events
+        els.closeSettingsModal.addEventListener("click", closeSettingsModal);
+        els.cancelSettingsBtn.addEventListener("click", closeSettingsModal);
+        els.connectServerBtn.addEventListener("click", testServerConnection);
+
+        els.testVoiceBtn.addEventListener("click", () => {
+          const chosenGender = els.voiceGenderSelect.value === "male" ? "male" : "female";
+          state.settings.voiceGender = chosenGender;
+          speakText(
+            `Hello, this is OREO Agent speaking with a ${chosenGender} voice sample.`,
+            true
+          );
+        });
+
+        els.saveSettingsBtn.addEventListener("click", () => {
+          const nextBaseUrl = els.apiBaseUrlInput.value.trim();
+          const nextApiKey = els.apiKeyInput.value.trim();
+          const nextModel = els.apiModelInput.value.trim() || "gpt-4o-mini";
+          const nextVoiceEnabled = els.voiceEnabledToggle.checked;
+          const nextVoiceGender = els.voiceGenderSelect.value === "male" ? "male" : "female";
+
+          state.settings.apiBaseUrl = nextBaseUrl;
+          state.settings.apiKey = nextApiKey;
+          state.settings.model = nextModel;
+          state.settings.voiceEnabled = nextVoiceEnabled;
+          state.settings.voiceGender = nextVoiceGender;
+
+          if (!nextBaseUrl) {
+            state.settings.connectionStatus = "Local Mode";
+            state.settings.connectionMessage = "No server URL configured. Running in Local Mode.";
+          } else if (state.settings.connectionStatus === "Local Mode") {
+            state.settings.connectionMessage = `Configured ${nextBaseUrl}. Click "Connect to Server" to test.`;
+          }
+
+          persistSettings();
+          syncSettingsUI();
+          closeSettingsModal();
+          showToast("Settings saved.");
+        });
+
+        // Keyboard shortcut Ctrl+N / Cmd+N for New Chat
+        document.addEventListener("keydown", (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
+            e.preventDefault();
+            startNewChat();
+          } else if (e.key === "Escape") {
+            closeTaskModal();
+            closeSettingsModal();
+            closePlusMenu();
+            if (window.innerWidth < 1024) closeDrawer();
+          }
+        });
+      }
+
+      // Initialize app
+      loadFromStorage();
+      syncSettingsUI();
+      renderChatList();
+      renderMessages();
+      bindEvents();
+    })();
+  </script>
+</body>
+</html>
